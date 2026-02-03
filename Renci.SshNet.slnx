@@ -58,6 +58,7 @@
     <File Path="test/Directory.Build.props" />
   </Folder>
   <Project Path="src/Renci.SshNet/Renci.SshNet.csproj" />
+  <Project Path="src/Renci.SshNet.Kerberos/Renci.SshNet.Kerberos.csproj" />
   <Project Path="test/Renci.SshNet.AotCompatibilityTestApp/Renci.SshNet.AotCompatibilityTestApp.csproj" />
   <Project Path="test/Renci.SshNet.Benchmarks/Renci.SshNet.Benchmarks.csproj" />
   <Project Path="test/Renci.SshNet.IntegrationBenchmarks/Renci.SshNet.IntegrationBenchmarks.csproj" />
