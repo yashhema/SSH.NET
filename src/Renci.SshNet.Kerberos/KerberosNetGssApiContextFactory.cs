@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
 
 using Kerberos.NET.Client;
@@ -46,8 +47,11 @@ namespace Renci.SshNet.Kerberos
             ArgumentNullException.ThrowIfNullOrEmpty(password);
             ArgumentNullException.ThrowIfNullOrEmpty(kdcHost);
 
+            // Extract realm from username (e.g., "Administrator@PAMLAB.LOCAL" -> "PAMLAB.LOCAL")
+            var realm = ExtractRealm(username);
+
             var credential = new KerberosPasswordCredential(username, password);
-            var clientFactory = CreateClientFactory(kdcHost, kdcPort);
+            var clientFactory = CreateClientFactory(realm, kdcHost, kdcPort);
 
             return new KerberosNetGssApiContextFactory(clientFactory, credential);
         }
@@ -70,8 +74,13 @@ namespace Renci.SshNet.Kerberos
             ArgumentNullException.ThrowIfNull(certificate);
             ArgumentNullException.ThrowIfNullOrEmpty(kdcHost);
 
-            var credential = new KerberosAsymmetricCredential(certificate, username);
-            var clientFactory = CreateClientFactory(kdcHost, kdcPort);
+            // Extract realm from username (e.g., "Administrator@PAMLAB.LOCAL" -> "PAMLAB.LOCAL")
+            var realm = ExtractRealm(username);
+
+            // Use NoRevocationCheckAsymmetricCredential to skip CRL checking
+            // which may not be accessible in all environments
+            var credential = new NoRevocationCheckAsymmetricCredential(certificate, username);
+            var clientFactory = CreateClientFactory(realm, kdcHost, kdcPort);
 
             return new KerberosNetGssApiContextFactory(clientFactory, credential);
         }
@@ -83,18 +92,38 @@ namespace Renci.SshNet.Kerberos
             return new KerberosNetGssApiContext(client, _credential, targetName);
         }
 
-        private static Func<string, KerberosClient> CreateClientFactory(string kdcHost, int kdcPort)
+        private static Func<string, KerberosClient> CreateClientFactory(string realm, string kdcHost, int kdcPort)
         {
             return _ =>
             {
                 var config = Krb5Config.Default();
+
+                // Set the default realm
+                config.Defaults.DefaultRealm = realm;
+
+                // Disable DNS lookup - we're providing explicit KDC
+                config.Defaults.DnsLookupKdc = false;
+
                 var client = new KerberosClient(config);
 
-                // Configure KDC address - PinKdc takes host:port as string
-                client.PinKdc(kdcHost, kdcPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                // Pin the KDC for this realm - format is "host:port" or just "host"
+                var kdcAddress = kdcPort == 88 ? kdcHost : string.Format(CultureInfo.InvariantCulture, "{0}:{1}", kdcHost, kdcPort);
+                client.PinKdc(realm, kdcAddress);
 
                 return client;
             };
+        }
+
+        private static string ExtractRealm(string principal)
+        {
+            // Extract realm from principal (e.g., "user@REALM" -> "REALM")
+            var atIndex = principal.IndexOf('@', StringComparison.Ordinal);
+            if (atIndex < 0 || atIndex == principal.Length - 1)
+            {
+                throw new ArgumentException($"Principal '{principal}' must include realm (e.g., 'user@DOMAIN.COM')", nameof(principal));
+            }
+
+            return principal.Substring(atIndex + 1).ToUpperInvariant();
         }
     }
 }
