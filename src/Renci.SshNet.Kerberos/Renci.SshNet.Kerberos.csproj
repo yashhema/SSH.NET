@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <!-- Use local Kerberos.NET source for debugging and proper key handling -->
-    <ProjectReference Include="..\..\..\Kerberos.NET-develop\Kerberos.NET-develop\Kerberos.NET\Kerberos.NET.csproj" />
+    <ProjectReference Include="C:\Users\bhard\Source\Repos\Kerberos.NET\Kerberos.NET\Kerberos.NET.csproj" />
     <ProjectReference Include="..\Renci.SshNet\Renci.SshNet.csproj" />
   </ItemGroup>
 
