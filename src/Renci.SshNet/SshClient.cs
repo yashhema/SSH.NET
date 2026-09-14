@@ -283,6 +283,24 @@ namespace Renci.SshNet
             return ServiceFactory.CreateShellStream(Session, terminalName, columns, rows, width, height, terminalModeValues, bufferSize);
         }
 
+        /// <summary>
+        /// PAM fork (#764): opens a session channel, requests <paramref name="subsystem"/> on it (SSH_MSG_CHANNEL_REQUEST
+        /// "subsystem", RFC 4254 §6.5) and returns the raw channel as a <see cref="ShellStream"/> — no pseudo-terminal,
+        /// no shell. This is the public seam a relay needs to forward a subsystem (e.g. "sftp") packet-for-packet
+        /// without reaching into the internal <c>ISession</c>/<c>IChannelSession</c> types.
+        /// </summary>
+        /// <param name="subsystem">The subsystem name to request, e.g. <c>sftp</c>.</param>
+        /// <param name="bufferSize">The size of the buffer, or <c>-1</c> for the default.</param>
+        /// <returns>A stream over the channel; reading returns bytes the server sends on the subsystem, writing sends to it.</returns>
+        /// <exception cref="SshException">The channel could not be opened, or the server refused the subsystem request.</exception>
+        /// <exception cref="SshConnectionException">Client is not connected.</exception>
+        public ShellStream CreateSubsystemStream(string subsystem, int bufferSize = -1)
+        {
+            EnsureSessionIsOpen();
+
+            return new ShellStream(Session, subsystem, bufferSize);
+        }
+
         /// <inheritdoc />
         public ShellStream CreateShellStreamNoTerminal(int bufferSize = -1)
         {

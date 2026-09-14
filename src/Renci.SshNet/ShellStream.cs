@@ -132,6 +132,33 @@ namespace Renci.SshNet
         }
 
         /// <summary>
+        /// PAM fork (#764): initializes a <see cref="ShellStream"/> over a session channel on which the named
+        /// subsystem was requested — no pseudo-terminal, no shell. Used by <see cref="SshClient.CreateSubsystemStream"/>.
+        /// </summary>
+        /// <param name="session">The SSH session.</param>
+        /// <param name="subsystem">The subsystem to request on the channel (e.g. <c>sftp</c>).</param>
+        /// <param name="bufferSize">The size of the buffer.</param>
+        /// <exception cref="SshException">The channel could not be opened, or the subsystem request was not accepted.</exception>
+        internal ShellStream(ISession session, string subsystem, int bufferSize)
+            : this(session, bufferSize, noTerminal: true)
+        {
+            try
+            {
+                _channel.Open();
+
+                if (!_channel.SendSubsystemRequest(subsystem))
+                {
+                    throw new SshException("The request for subsystem '" + subsystem + "' was not accepted by the server. Consult the server log for more information.");
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="ShellStream"/> class.
         /// </summary>
         /// <param name="session">The SSH session.</param>
