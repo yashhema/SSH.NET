@@ -1058,6 +1058,12 @@ namespace Renci.SshNet
                 _logger.LogTrace("[{SessionId}] Sending message {MessageName}({MessageNumber}) to server: '{Message}'.", SessionIdHex, message.MessageName, message.MessageNumber, message.ToString());
             }
 
+            // PAM FORK (#753): message payload tap, before compression/encryption. Null tap = one check.
+            if (ConnectionInfo.MessageTap is { } sendTap && (ConnectionInfo.MessageTapEnabled?.Invoke() ?? true))
+            {
+                try { sendTap(true, message.GetBytes()); } catch { /* a dump must never break the session */ }
+            }
+
             var paddingMultiplier = _clientCipher is null ? (byte)8 : Math.Max((byte)8, _clientCipher.MinimumSize);
             var packetData = message.GetPacket(paddingMultiplier, _clientCompression, _clientEtm || _clientAead);
 
@@ -1419,6 +1425,12 @@ namespace Renci.SshNet
             if (_inboundPacketSequence == uint.MaxValue && _isInitialKex)
             {
                 throw new SshConnectionException("Inbound packet sequence number is about to wrap during initial key exchange.", DisconnectReason.KeyExchangeFailed);
+            }
+
+            // PAM FORK (#753): message payload tap, after MAC check, decryption and decompression.
+            if (ConnectionInfo.MessageTap is { } receiveTap && (ConnectionInfo.MessageTapEnabled?.Invoke() ?? true))
+            {
+                try { receiveTap(false, data.AsSpan(messagePayloadOffset, messagePayloadLength).ToArray()); } catch { /* never break the session */ }
             }
 
             return LoadMessage(data, messagePayloadOffset, messagePayloadLength);

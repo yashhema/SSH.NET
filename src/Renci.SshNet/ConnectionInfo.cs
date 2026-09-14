@@ -515,5 +515,16 @@ namespace Renci.SshNet
         /// The logger factory for this connection. If <see langword="null"/> then <see cref="SshNetLoggingConfiguration.LoggerFactory"/> is used.
         /// </value>
         public ILoggerFactory? LoggerFactory { get; set; }
+
+        /// <summary>
+        /// PAM FORK (#753 protocol message dump): observes every SSH message PAYLOAD on this connection, decrypted and
+        /// decompressed — <c>(outbound, payload)</c> where payload starts with the message number byte. Must not block
+        /// or throw. Null (the default) costs one null check per message. Set before <c>Connect()</c> to capture key
+        /// exchange and authentication.
+        /// </summary>
+        public Action<bool, byte[]>? MessageTap { get; set; }
+
+        /// <summary>PAM FORK (#753): when set and false, the tap is skipped WITHOUT copying the payload.</summary>
+        public Func<bool>? MessageTapEnabled { get; set; }
     }
 }
